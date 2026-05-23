@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+**/dist
+**/build
+**/.turbo
+**/.vite
+.git
+.github
+.husky
+.vscode
+.idea
+data
+exports
+**/.env
+**/.env.*
+!**/.env.example
+*.log

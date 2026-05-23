@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+coverage
+.pnpm-store
+.turbo
+.next
+.vite
+data
+exports
+fixtures/sanitized
+*.md.lock
+pnpm-lock.yaml

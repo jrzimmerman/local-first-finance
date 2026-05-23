@@ -1,0 +1,42 @@
+# compose.dev.yaml — development override.
+#
+# Usage:
+#   docker compose -f compose.yaml -f compose.dev.yaml up
+#   pnpm docker:dev
+#
+# Bind-mounts source so Vite HMR and `tsx --watch` reflect host edits inside
+# the container. node_modules is kept INSIDE the container via an anonymous
+# volume so native modules (better-sqlite3) don't get clobbered by the host's
+# darwin/arm64 build.
+
+services:
+  api:
+    build:
+      target: deps # stop at the deps stage; no production build
+    command: pnpm -F @local-first-finance/api dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./apps:/app/apps
+      - ./packages:/app/packages
+      - ./tools:/app/tools
+      - ./tsconfig.base.json:/app/tsconfig.base.json
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml
+      - ./package.json:/app/package.json
+      - /app/node_modules
+      - ./data:/data
+
+  client:
+    build:
+      target: build # stop at the build stage
+    command: pnpm -F @local-first-finance/client dev --host 0.0.0.0 --port 4318
+    environment:
+      VITE_API_BASE_URL: http://127.0.0.1:4317
+    volumes:
+      - ./apps:/app/apps
+      - ./packages:/app/packages
+      - ./tools:/app/tools
+      - ./tsconfig.base.json:/app/tsconfig.base.json
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml
+      - ./package.json:/app/package.json
+      - /app/node_modules

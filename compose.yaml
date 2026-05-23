@@ -1,0 +1,72 @@
+# compose.yaml — production-style stack. `docker compose up` is the README quickstart.
+#
+# Two services published to 127.0.0.1 only (never 0.0.0.0). One optional CLI
+# sidecar for ad-hoc commands. Host's ./data is bind-mounted so all financial
+# state lives on the host filesystem (ADR-009 + PRD §6.5 FR-5.1).
+
+name: local-first-finance
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: local-first-finance/api:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Listen on 0.0.0.0 inside the container; the port mapping below
+      # publishes ONLY to 127.0.0.1 on the host.
+      API_HOST: 0.0.0.0
+      API_PORT: 4317
+      FINANCE_DB_PATH: /data/db/finance.sqlite
+      FINANCE_IMPORT_DIR: /data/imports
+      FINANCE_RAW_DIR: /data/raw
+      FINANCE_STAGED_DIR: /data/staged
+      FINANCE_QUARANTINE_DIR: /data/quarantine
+      FINANCE_BACKUP_DIR: /data/backups
+      FINANCE_LOG_DIR: /data/logs
+    ports:
+      - "127.0.0.1:4317:4317"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4317/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  client:
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:4317
+    image: local-first-finance/client:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4318:4318"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4318/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # One-shot CLI runner: `docker compose run --rm cli ingest <file>`.
+  # Never long-running. Shares the same image as `api`.
+  cli:
+    image: local-first-finance/api:latest
+    profiles: ["cli"]
+    entrypoint: ["node", "apps/cli/dist/index.js"]
+    environment:
+      FINANCE_DB_PATH: /data/db/finance.sqlite
+      FINANCE_IMPORT_DIR: /data/imports
+      FINANCE_RAW_DIR: /data/raw
+      FINANCE_STAGED_DIR: /data/staged
+      FINANCE_BACKUP_DIR: /data/backups
+    volumes:
+      - ./data:/data
